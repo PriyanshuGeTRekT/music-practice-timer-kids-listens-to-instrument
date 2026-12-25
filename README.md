@@ -66,7 +66,7 @@ Keys while climbing: `Space` break · `F` full screen · in the demo `1` melody,
 
 ## How it works
 
-Every 40 milliseconds the page looks at the spectrum of the sound ([js/engine.js](js/engine.js), no dependencies) and finds the strongest tones. If most of them have stayed at the same pitch for about 0.16 seconds, that moment counts as a played note. A speaking voice glides, so its tones do not stand still. The set-up measures the noise of your room and puts the listening line between room and instrument. In drum mode the page looks for sounds that are at their loudest within about a hundredth of a second.
+Every 40 milliseconds the page looks at the spectrum of the sound ([js/engine.js](js/engine.js), no dependencies) and finds the strongest tones. If most of them have stayed at the same pitch for about 0.16 seconds, that moment counts as a played note. A speaking voice glides, so its tones do not stand still. A held note with vibrato counts too: it swings, but it keeps coming back to the same pitch. The set-up measures the noise of your room and puts the listening line between room and instrument. In drum mode the page looks for sounds that are at their loudest within about a hundredth of a second.
 
 It is a **sound-activated timer**. It cannot tell who is playing, what is played, or how well.
 
@@ -80,6 +80,12 @@ No, the microphone has to hear the instrument. Use the piano's speakers.
 
 **Does a metronome count?**
 Not in note mode: generated clicks and beeps at 80 and 160 beats per minute counted 0 seconds in a test. In drum mode a beeping metronome does count.
+
+**Does vibrato count?**
+Yes, on held notes. In a test with generated tones, strong vibrato (up to 3 percent up and down) counted at 40 to 90 notes per minute. Fast notes that all have strong vibrato can still be missed. Then choose *Any sound* in the listening settings.
+
+**What if the page is closed in the middle?**
+The climb is kept. The next time the page offers to carry on, save it or forget it.
 
 **Why does the clock stop about a second after the last note?**
 It waits a moment, so that short rests in the music do not stop it.
@@ -99,8 +105,8 @@ In this browser on this device. Clearing the browser data deletes it. Print it o
 ## What has been tested
 
 - **The engine**, with generated sound: piano, violin and recorder tones at slow to fast speed, drums, chatter, humming room noise. A 5 minute test sound with 3 minutes of playing counts 182 seconds.
-- **More realistic sound**, on one PC: 18 clips of sampled instruments and music counted 96 to 98 percent of their length. 32 clips of computer voices (3.5 minutes) counted 0 seconds in note mode and about 5 percent in drum mode. The same with added echo gave nearly the same result.
-- **The page**, in Chrome on Windows with a fake microphone: set-up, climbing, talking, breaks, saving, reload, undo, print view, at 1440x900 and in a 390x844 phone-sized window. A 5 minute recording through the browser's microphone path counted 182 of 180 seconds.
+- **More realistic sound**, on one PC: 18 clips of sampled instruments and music counted 96 to 98 percent of their length. 32 clips of computer voices (3.5 minutes) counted 0 seconds in note mode and about 5 percent in drum mode. The same with added echo gave nearly the same result. In a second test with other texts, 22 computer voice clips (7 minutes) counted 0 seconds in note mode, with and without echo.
+- **The page**, in Chrome on Windows with a fake microphone: set-up, climbing, talking, breaks, saving, reload, undo, print view, double clicks, two open tabs and very long notes, at 1440x900 and in a 390x844 phone-sized window. A 5 minute recording with 3 minutes of generated music, computer voices and silence, played through the browser's microphone path, counted 182 of 180 seconds.
 
 Not tested yet: real children, real rooms with real instruments, real phones and tablets, Chromebooks, Safari and Firefox.
 

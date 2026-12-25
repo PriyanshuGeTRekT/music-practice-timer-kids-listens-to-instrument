@@ -27,7 +27,7 @@
       this.ring = new Float32Array(this.n); this.pos = 0; this.fill = 0; this.count = 0; this.fft = makeFFT(this.n); this.win = new Float32Array(this.n); let s = 0;
       for (let i = 0; i < this.n; i++) s += this.win[i] = .5 - .5 * Math.cos(2 * Math.PI * i / (this.n - 1)); this.norm = 2 / s;
       this.lo = Math.max(3, Math.floor(150 * this.n / sampleRate)); this.hi = Math.min(this.n / 2 - 8, Math.floor(5000 * this.n / sampleRate));
-      this.mag = new Float64Array(this.hi + 8); this.floor = null; this.past = []; this.sub = Math.round(sampleRate * .005); this.subE = 0; this.subI = 0; this.subs = new Float32Array(24).fill(-60); this.hit = 0;
+      this.mag = new Float64Array(this.hi + 8); this.floor = null; this.past = []; this.trail = []; this.sub = Math.round(sampleRate * .005); this.subE = 0; this.subI = 0; this.subs = new Float32Array(24).fill(-60); this.hit = 0;
       this.chroma = []; this.lastNote = -99; this.t = 0;
     }
     push(x, out) {
@@ -42,6 +42,13 @@
       const s = this.subs; s.copyWithin(0, 1); s[23] = e; let before = -120, after = -120; for (let k = 4; k < 12; k++) before = Math.max(before, s[k]); const start = Math.max(s[12], s[13]); for (let k = 12; k < 24; k++) after = Math.max(after, s[k]);
       if (start - before > this.hit && start >= after - 1.5 && s[12] - before > 5) this.hit = start - before;
     }
+    /* Vibrato: a held note that swings around its pitch. Follow the tone back for 0.3 seconds: it has to stay within
+       about a semitone and cross its own middle three times. A gliding voice moves one way instead. */
+    swings(f) {
+      const t = this.trail; if (t.length < 8) return false; const a = [f]; let lo = f, hi = f;
+      for (let i = t.length - 1; i >= 0; i--) { const now = a[a.length - 1]; let q = 0, gap = now * .04; for (const o of t[i]) { const d = Math.abs(o.f - now); if (d < gap) { gap = d; q = o.f; } } if (!q) return false; a.push(q); lo = Math.min(lo, q); hi = Math.max(hi, q); if (hi > lo * 1.07) return false; }
+      const mid = (lo + hi) / 2, dead = (hi - lo) * .12; let side = 0, cross = 0; for (const v of a) { const s = v > mid + dead ? 1 : v < mid - dead ? -1 : 0; if (s && side && s !== side) cross++; if (s) side = s; } return cross >= 3;
+    }
     frame() {
       const n = this.n, hop = this.hop, mag = this.mag; let e = 0, pk = 0; for (let i = 1; i <= hop; i++) { const v = this.ring[(this.pos - i + n) % n]; e += v * v; pk = Math.max(pk, Math.abs(v)); }
       this.fft(i => this.ring[(this.pos + i) % n] * this.win[i], mag); let top = 0, all = 0; for (let k = this.lo; k <= this.hi; k++) { mag[k] *= this.norm; all += mag[k] * mag[k]; if (mag[k] > top) top = mag[k]; }
@@ -51,9 +58,9 @@
         const l = Math.log(mag[k - 1] + 1e-9), c = Math.log(a + 1e-9), r = Math.log(mag[k + 1] + 1e-9); peaks.push({ f: (k + .5 * (l - r) / (l - 2 * c + r)) * this.sr / n, a });
       }
       peaks.sort((p, q) => q.a - p.a); if (peaks.length > 14) peaks.length = 14;
-      const bin = this.sr / n; let sum = 0, still = 0; for (const p of peaks) { const tol = Math.max(p.f * .02, bin * .22); let seen = 0; for (const old of this.past) for (const q of old) if (Math.abs(q.f - p.f) < tol) { seen++; break; } const w = Math.sqrt(p.a); sum += w; if (this.past.length >= 4 && seen >= 4) { still += w; p.still = true; } }
-      this.past.push(peaks); if (this.past.length > 4) this.past.shift();
-      const f = { t: this.t += this.dt, level: dB(Math.sqrt(e / hop)), peak: pk, steady: sum ? still / sum : 0, tones: peaks.length, voiced: peaks.length ? peaks[0].a * peaks[0].a / all : 0, hit: this.hit, note: null, mag }; this.hit = 0;
+      const bin = this.sr / n; let sum = 0, still = 0, swing = 0; for (const p of peaks) { const tol = Math.max(p.f * .02, bin * .22); let seen = 0; for (const old of this.past) for (const q of old) if (Math.abs(q.f - p.f) < tol) { seen++; break; } const w = Math.sqrt(p.a); sum += w; if ((this.past.length >= 4 && seen >= 4) || this.swings(p.f)) { still += w; p.still = true; if (seen < 4) swing += w; } }
+      this.past.push(peaks); if (this.past.length > 4) this.past.shift(); this.trail.push(peaks); if (this.trail.length > 8) this.trail.shift();
+      const f = { t: this.t += this.dt, level: dB(Math.sqrt(e / hop)), peak: pk, steady: sum ? still / sum : 0, swing: sum ? swing / sum : 0, tones: peaks.length, voiced: peaks.length ? peaks[0].a * peaks[0].a / all : 0, hit: this.hit, note: null, mag }; this.hit = 0;
       const p = peaks.find(q => q.still); if (p && p === peaks[0]) { const m = Math.round(69 + 12 * Math.log2(p.f / 440)); f.pitch = m; }
       return f;
     }
@@ -84,7 +91,7 @@
     push(x) { const fs = []; this.an.push(x, fs); return fs.map(f => this.judge(f)); }
     judge(f) {
       const c = this.cal, dt = this.an.dt, loud = f.level > c.line; this.loudAgo = loud ? 0 : this.loudAgo + dt; this.sinceNote += dt;
-      this.win.push(loud ? (f.steady > .5 ? 1 : 0) : -1); if (this.win.length > 45) this.win.shift();
+      this.win.push(loud ? (f.steady > .5 ? 1 : 0) : -1); if (this.on && loud && f.steady > .5 && f.swing > .25) for (let i = this.win.length - 2; i >= 0 && i > this.win.length - 7; i--) if (this.win[i] === 0) this.win[i] = 1; /* vibrato is only sure after 0.3 s: while somebody plays, count the start of such a note too */ if (this.win.length > 45) this.win.shift();
       if (c.mode === 'drums') {
         if (loud && f.hit > 13) { if (!this.hits.length || f.t - this.hits[this.hits.length - 1] > .07) { this.hits.push(f.t); this.sinceNote = 0; f.note = 48 + (this.hits.length * 5) % 19; } } while (this.hits.length && f.t - this.hits[0] > 2.4) this.hits.shift();
         const lastHit = this.hits.length ? f.t - this.hits[this.hits.length - 1] : 9; this.on = this.on ? lastHit < 1.7 : this.hits.length >= 3 && lastHit < .6; f.score = Math.min(1, this.hits.length / 5); f.kind = this.on ? 'music' : this.loudAgo < .6 ? 'noise' : 'quiet';

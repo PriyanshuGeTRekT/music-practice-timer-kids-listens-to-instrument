@@ -9,6 +9,9 @@ function run(x, cal, o, sr) { const ear = new E.Ear(sr || SR, cal), c = new E.Cl
 
 console.log('What counts as playing (30 seconds each)');
 for (const inst of ['piano', 'violin', 'recorder']) for (const bpm of [60, 96, 140]) { const m = S.music(30, { instrument: inst, bpm, seed: bpm }), cal = calibrate('tune', S.music(6, { instrument: inst })), c = run(over(34, [[1, m]]), cal); ok(cal.ok && !cal.problem && Math.abs(c.played - 30) < 2.5, `${inst} at ${bpm} bpm: ${c.played.toFixed(1)} s counted`); }
+/* a held tone that swings around its pitch 5.5 times a second, as string and wind players do */
+const swinging = (sec, bpm, depth) => { const x = new Float32Array(sec * SR), tune = [523, 587, 659, 698, 784, 659, 587, 494], len = 60 / bpm; let ph = 0; for (let i = 0; i < x.length; i++) { const t = i / SR, n = Math.floor(t / len), u = t - n * len; ph += 2 * Math.PI * tune[n % 8] * (1 + depth * Math.sin(2 * Math.PI * 5.5 * t)) / SR; x[i] = .12 * Math.min(1, u / .03) * Math.min(1, (len - u) / .04) * (Math.sin(ph) + .3 * Math.sin(2 * ph) + .1 * Math.sin(3 * ph)); } return x; };
+for (const bpm of [40, 60, 90]) for (const depth of [.012, .02, .03]) { const c = run(over(34, [[1, swinging(30, bpm, depth)]]), { line: -46 }); ok(Math.abs(c.played - 30) < 2.5, `strong vibrato (${depth * 100}% up and down) at ${bpm} bpm: ${c.played.toFixed(1)} s counted`); }
 for (const sr of [16000, 44100]) { const c = run(over(34, [[1, S.music(30, { sampleRate: sr })]], { sampleRate: sr }), calibrate('tune', S.music(6, { sampleRate: sr }), sr), {}, sr); ok(Math.abs(c.played - 30) < 2.5, `piano at ${sr} Hz sample rate: ${c.played.toFixed(1)} s`); }
 const cal = calibrate('tune', S.music(6));
 for (const [pitch, seed] of [[115, 1], [215, 2], [300, 3], [340, 4]]) { const c = run(over(60, [[0, S.chatter(60, { pitch, seed })]]), cal); ok(c.played < 4, `chatter around ${pitch} Hz: ${c.played.toFixed(1)} of 60 s counted`); }
