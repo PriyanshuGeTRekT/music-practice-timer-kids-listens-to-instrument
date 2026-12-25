@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Music practice timer for kids that stops when you stop playing | TuneClimber</title>
+<meta name="description" content="A free music practice timer for kids that listens to the instrument. The climber only moves while you play, so 20 minutes means 20 minutes of real playing. In the browser, no account, nothing recorded.">
+<link rel="canonical" href="https://priyanshugetrekt.github.io/music-practice-timer-kids-listens-to-instrument/">
+<meta property="og:title" content="TuneClimber: the practice timer that stops when you stop playing">
+<meta property="og:description" content="It listens to the instrument. The climber only moves while you play.">
+<meta property="og:image" content="https://priyanshugetrekt.github.io/music-practice-timer-kids-listens-to-instrument/docs/banner.png">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#b9b3dc" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#1d2150" media="(prefers-color-scheme: dark)">
+<link rel="icon" type="image/png" href="docs/icon.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body class="home">
+<a class="skip" href="#panel">Skip to the timer</a>
+<section class="stage" id="stage" aria-label="The climb">
+  <canvas id="scene" aria-hidden="true"></canvas>
+  <header class="top">
+    <div class="brand"><img src="docs/icon.png" alt="" width="46" height="46"><b>TuneClimber</b></div>
+    <div class="clocks" id="clocks">
+      <div class="tag play"><small>Playing</small><strong id="tPlay">0:00</strong></div>
+      <div class="tag all"><small>Total</small><strong id="tAll">0:00</strong></div>
+      <span class="chip" id="chip">Example, no sound</span>
+    </div>
+    <div class="tools">
+      <button class="round" id="bEars" title="Listening settings" aria-label="Listening settings"><svg viewBox="0 0 24 24"><path d="M5 8v8M9 5v14M13 9v6M17 6.5v11M21 10v4"/></svg></button>
+      <button class="round" id="bFull" title="Full screen (F)" aria-label="Full screen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+    </div>
+  </header>
+  <div class="bubble" id="bubble"><span id="say"></span></div>
+  <p class="sr" id="live" role="status" aria-live="polite"></p>
+
+  <div class="dock" id="dock">
+    <div class="demo" id="demoBar"><span>Try it: what does the climber hear?</span><div class="trio">
+      <button data-snd="tune" aria-pressed="true"><svg viewBox="0 0 32 32"><path d="M12 24V7l13-3v17"/><circle cx="8.5" cy="24" r="4"/><circle cx="21.5" cy="21" r="4"/></svg>Melody</button>
+      <button data-snd="talk" aria-pressed="false"><svg viewBox="0 0 32 32"><path d="M5 6h22v15H15l-6 6v-6H5z"/><path d="M10 12h12M10 16h7"/></svg>Talking</button>
+      <button data-snd="hush" aria-pressed="false"><svg viewBox="0 0 32 32"><path d="M6 13v6h5l6 5V8l-6 5zM21 13l6 6M27 13l-6 6"/></svg>Silence</button></div></div>
+    <div class="trail" id="trail"><div class="path"><i id="pathDone"></i></div><div class="camps" id="camps"></div><div class="me" id="me"><svg viewBox="0 0 40 44"><path d="M12 31C4 30 1 35 0 41c5 1 11-1 14-6z" fill="#c93b3b"/><circle cx="21" cy="24" r="16" fill="#ffe6c8"/><path d="M5 21C5 4 37 3 37 20 27 13 14 14 5 21z" fill="#f3b63f"/><circle cx="21" cy="6" r="4" fill="#fff1d0"/><path d="M6 31c10 7 22 7 30-1l-1 7c-8 7-20 7-28 1z" fill="#dc4a45"/><circle cx="21" cy="24" r="2" fill="#3c2d4c"/><circle cx="31" cy="23" r="2" fill="#3c2d4c"/></svg></div></div>
+    <div class="ribbonrow"><canvas class="ribbon" id="ribbon" height="18" role="img" aria-label="Your practice so far: coloured where you played"></canvas><span class="left" id="left"></span></div>
+    <div class="keys"><button class="big soft" id="bPause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg><span>Break</span></button><button class="big" id="bDone"><svg viewBox="0 0 24 24"><path d="M6 21V4M6 5l12 3-12 5"/></svg><span>Finish</span></button></div>
+  </div>
+</section>
+
+<main>
+<section class="panel" id="panel" aria-labelledby="h1">
+  <h1 id="h1">Music practice timer for kids: it only counts while you play</h1>
+  <p class="lead">Your microphone listens for the instrument. Music makes the climber climb. When the music stops, the climber sits down and so does the clock.</p>
+  <div id="resume" class="resume" hidden></div>
+  <fieldset class="inst"><legend>What do you play?</legend><div id="insts"></div></fieldset>
+  <div class="goal"><label for="goal">How long today?</label><output id="goalOut" for="goal">20 minutes</output><input type="range" id="goal" min="5" max="60" step="5" value="20"><div class="ticks" aria-hidden="true"><span>5</span><span>20</span><span>40</span><span>60</span></div></div>
+  <fieldset class="peaks"><legend>Which mountain? <b id="peakName"></b></legend><div id="peaks"></div></fieldset>
+  <div class="go"><button class="big" id="bStart"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>Set up and climb</span></button><button class="big soft" id="bDemo"><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg><span>Try it without a microphone</span></button></div>
+  <p class="fine">The sound stays on this device. It is not recorded, saved or sent.</p>
+</section>
+
+<section class="wide" id="peaksbook" aria-labelledby="h2a">
+  <div class="headrow"><h2 id="h2a">My mountains</h2><span class="chip ex" id="exA">Example, disappears after your first climb</span></div>
+  <div class="book"><div class="cal"><div class="calhead"><button class="round" id="calPrev" aria-label="Month before"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h3 id="calName"></h3><button class="round" id="calNext" aria-label="Next month"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div><div class="grid" id="cal"></div></div>
+  <div class="side"><dl id="stats"></dl><div class="day" id="day" aria-live="polite"></div></div></div>
+</section>
+
+<section class="wide" id="logbook" aria-labelledby="h2b">
+  <div class="headrow"><h2 id="h2b">Practice log for the teacher</h2><span class="chip ex" id="exB">Example</span></div>
+  <div class="logtools"><label>Name <input id="fName" maxlength="40" placeholder="on the printed page" autocomplete="off"></label><label>Teacher <input id="fTeach" maxlength="40" placeholder="if you like" autocomplete="off"></label><label>Show <select id="range"><option value="7">last 7 days</option><option value="28" selected>last 4 weeks</option><option value="0">everything</option></select></label><button class="small" id="bPrint">Print the log</button><button class="small soft" id="bCsv">Save as CSV</button></div>
+  <div class="tablebox"><table id="table"></table></div>
+  <p class="fine" id="logfoot"></p>
+</section>
+
+<section class="wide words" aria-labelledby="h2c">
+  <h2 id="h2c">How it knows that you are playing</h2>
+  <div class="three"><div><svg viewBox="0 0 120 50"><path d="M4 16h26M34 30h30M68 10h22M94 24h22"/></svg><h3>A note stays put</h3><p>When you play a C it stays a C for a moment. The timer looks for sounds that hold their pitch.</p></div><div><svg viewBox="0 0 120 50"><path d="M4 34c12-30 16 10 28-8s14 18 26-4 14 16 26-6 14 22 30 4"/></svg><h3>A voice slides</h3><p>Talking glides up and down all the time, so chatting mostly does not count. The climber tells you: "That is talking."</p></div><div><svg viewBox="0 0 120 50"><path d="M4 40h6V8h5v32h24V14h5v26h24V8h5v32h24V16h5v24h12"/></svg><h3>A drum is quick</h3><p>In drum mode the timer listens for sharp hits that are loud at once, instead of notes.</p></div></div>
+  <div class="faq">
+    <details open><summary>What can still fool it?</summary><p>It is a sound-activated timer, not a teacher. Singing, a TV with music or another instrument in the room can count as playing. Very soft or very short notes can be missed. Do the quick set-up again when you change the room or the instrument.</p></details>
+    <details><summary>What about page turns?</summary><p>A short break is fine. The climber waits 5 seconds (you can change that). If the music comes back in time, the break counts as playing. If not, it does not.</p></details>
+    <details><summary>Is anything recorded?</summary><p>No. The sound is measured in this page and thrown away at once. Only your times and notes are saved, in this browser on this device.</p></details>
+    <details><summary>Which devices work?</summary><p>Any laptop, tablet or phone with a current browser and a microphone should do. So far it is tested in Chrome on Windows and in phone-sized windows. Real phones, Safari and Firefox are not tested yet.</p></details>
+    <details><summary>The clock does not move although we play</summary><p>Put the device closer to the instrument and run the set-up again, or move the listening line down in the listening settings. With a digital piano, use the speakers and not headphones.</p></details>
+  </div>
+  <button class="small soft danger" id="bWipe">Delete everything saved here</button>
+</section>
+</main>
+<footer><p>TuneClimber is free and open source. <a href="https://github.com/PriyanshuGeTRekT/music-practice-timer-kids-listens-to-instrument">Code and bug reports</a></p></footer>
+
+<dialog id="dSetup" aria-labelledby="sTitle"><form method="dialog"><button class="round close" value="no" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></form>
+  <ol class="steps" id="sSteps"><li>Microphone</li><li>Quiet</li><li>Play</li></ol>
+  <div class="face" id="sFace"></div><h2 id="sTitle"></h2><p id="sText"></p>
+  <div class="meter" id="sMeter"><i></i><b></b></div>
+  <div class="row" id="sBtns"></div></dialog>
+
+<dialog id="dEars" aria-labelledby="eTitle"><form method="dialog"><button class="round close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></form>
+  <h2 id="eTitle">Listening settings</h2>
+  <label class="lab" for="eLine">Listening line <span>Sounds left of the line are ignored</span></label>
+  <div class="meter tall" id="eMeter"><i></i></div><input type="range" id="eLine" min="-75" max="-10" step="1">
+  <p class="heard" id="eHeard">Nothing to hear yet. Start a climb first.</p>
+  <label class="lab" for="eGrace">Time for turning a page <output id="eGraceOut"></output></label><input type="range" id="eGrace" min="0" max="15" step="1">
+  <fieldset class="modes"><legend>What counts as playing?</legend><label><input type="radio" name="mode" value="tune"><span><b>Notes</b> piano, strings, wind, guitar</span></label><label><input type="radio" name="mode" value="drums"><span><b>Drum hits</b> drums, practice pad</span></label><label><input type="radio" name="mode" value="any"><span><b>Any sound</b> talking counts too</span></label></fieldset>
+  <p class="fine" id="eWake"></p></dialog>
+
+<dialog id="dEnd" aria-labelledby="nTitle"><div class="face" id="nFace"></div><h2 id="nTitle"></h2><p id="nText"></p>
+  <dl class="nums" id="nNums"></dl><canvas class="ribbon" id="nRibbon" height="22"></canvas><p class="key" id="nKey"><span class="k m">playing</span><span class="k q">quiet</span><span class="k t">talking or noise</span></p>
+  <label class="notes">What did you play? <input id="nNote" maxlength="120" autocomplete="off" placeholder="scale, piece, page"></label>
+  <div class="row"><button class="big" id="nSave">Save to my log</button><button class="big soft" id="nMore">Keep playing</button><button class="plain" id="nDrop">Do not save</button></div></dialog>
+
+<div class="toast" id="toast" role="status" hidden><span></span><button></button></div>
+<section class="sheet" id="sheet" aria-hidden="true"></section>
+<script src="js/engine.js"></script><script src="js/synth.js"></script><script src="js/log.js"></script><script src="js/scene.js"></script><script src="js/app.js"></script>
+</body>
+</html>
